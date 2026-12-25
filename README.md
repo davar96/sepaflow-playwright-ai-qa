@@ -34,7 +34,7 @@ Demo accounts (password `sepaflow`): `submitter@sepaflow.be` (submitter) and `ap
 
 ## CI quality gate, Pages report & chaos demo
 
-Workflow: [`.github/workflows/qa-quality-gate.yml`](.github/workflows/qa-quality-gate.yml)
+Workflow: [`.github/workflows/qa-quality-gate.yml`](.github/workflows/qa-quality-gate.yml) · [workflow runs](https://github.com/davar96/sepaflow-playwright-ai-qa/actions/workflows/qa-quality-gate.yml)
 
 - **Triggers:** pushes to `main`, all `pull_request`s, and manual `workflow_dispatch` with a `bug_mode` choice (`none`, `locator-drift`, `fee-calculation`) so chaos demos can run directly from GitHub Actions.
 - **Runner:** `ubuntu-latest`, Node 22, npm cache (`actions/setup-node`), and a Playwright browser cache (`actions/cache` keyed by Playwright version).
