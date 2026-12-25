@@ -11,7 +11,7 @@
     "test:ui": "playwright test --project=ui-chromium",
     "test:api": "playwright test --project=api",
     "test:integration": "playwright test --project=integration",
-    "triage": "playwright test --last-failed --retries=0 --reporter=list --pass-with-no-tests"
+    "triage": "node scripts/triage.mjs"
   },
   "keywords": [],
   "author": "",
