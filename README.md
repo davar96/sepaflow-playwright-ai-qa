@@ -1,14 +1,51 @@
 # SEPAFlow — Playwright AI QA Demo
 
 [![QA Quality Gate](https://github.com/davar96/sepaflow-playwright-ai-qa/actions/workflows/qa-quality-gate.yml/badge.svg?branch=main)](https://github.com/davar96/sepaflow-playwright-ai-qa/actions/workflows/qa-quality-gate.yml)
+[![Live Playwright HTML Report](https://img.shields.io/badge/▶_Live_Playwright_Report-GitHub_Pages-2ea44f?style=for-the-badge)](https://davar96.github.io/sepaflow-playwright-ai-qa/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7.1-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Playwright](https://img.shields.io/badge/Playwright-1.66-2EAD33?style=for-the-badge&logo=playwright&logoColor=white)](https://playwright.dev/)
+[![OpenCode](https://img.shields.io/badge/OpenCode-AI_Agents-111827?style=for-the-badge)](https://opencode.ai/)
 
-**Live Playwright report (GitHub Pages):** https://davar96.github.io/sepaflow-playwright-ai-qa/
+**Why this repo exists:** to demonstrate production-grade **UI + API + SQLite DB + async queue** automation for a self-contained SEPA transfer app, built with Playwright + TypeScript and AI-assisted workflows (OpenCode Planner, Generator, Healer) operating under **strict, human-owned assertion guardrails**. Tickets ([PAY-101](tickets/PAY-101-sepa-transfer.md), [PAY-102](tickets/PAY-102-approval-limits.md)) are the source of truth, the CI quality gate publishes a live HTML report and deterministic triage, and two intentional chaos modes prove the guardrails in practice: agents repair drifted locators when business behavior is correct, and refuse to weaken financial assertions when product logic is wrong.
 
-Self-contained SEPA transfer demo app (`app/`, Express + TypeScript + `node:sqlite`) with a modular Playwright TypeScript test framework, two chaos modes for testing AI QA agents, and strict assertion guardrails defined in [`AGENTS.md`](AGENTS.md).
+**Live Playwright HTML report:** https://davar96.github.io/sepaflow-playwright-ai-qa/
 
-Tickets are the business source of truth: [`PAY-101`](tickets/PAY-101-sepa-transfer.md) (transfer creation, 0.25% fee with €1.00 minimum, async auto-settlement ≤ €5,000) and [`PAY-102`](tickets/PAY-102-approval-limits.md) (approval workflow > €5,000, RBAC, SQLite audit trail).
+```mermaid
+flowchart LR
+  T["Tickets<br/>PAY-101 · PAY-102"] --> P["OpenCode Planner<br/>test plans"]
+  P --> HR["Human Review<br/>plan approval"]
+  HR --> G["OpenCode Generator<br/>Playwright specs + POMs"]
+  G --> PW["Playwright Suite<br/>UI · API · SQLite DB · Async Queue"]
+  PW --> CI["CI Quality Gate<br/>GitHub Actions"]
+  CI --> LR["Live HTML Report<br/>GitHub Pages"]
+  CI --> TR["Deterministic Triage<br/>locator-drift vs business-assertion-failure"]
+```
 
-## Quick start
+## Chaos-mode guardrail proof
+
+| | `BUG_MODE=locator-drift` — healed safely | `BUG_MODE=fee-calculation` — merge blocked |
+|---|---|---|
+| **Failure signal** | 4 UI failures waiting for `getByTestId('transfer-submit')`; 17 passed | 12 failures across API, integration, and UI on `fee_cents`, totals, and fee preview; 9 passed |
+| **Triage verdict** | `locator-drift: 4` | `business-assertion-failure: 12` |
+| **Agent response** | Healer repaired **only** the Page Object locator (`getByRole` regex) — zero assertion edits; verified 7/7 UI tests green in drift mode, then reverted the repair so main stays green | Healer **refused** to weaken assertions or change expected fee math; made zero test/app edits; left CI red and documented the defect in [`specs/DEFECT-fee-calculation.md`](specs/DEFECT-fee-calculation.md) |
+| **Outcome** | Safe locator repair when business behavior matches the tickets | Assertion protected, merge blocked, deterministic triage report generated |
+| **Artifacts** | [UI failure screenshot](docs/chaos/locator-drift-ui-failure.png) | [UI failure screenshot](docs/chaos/fee-calculation-ui-failure.png) · [defect note](specs/DEFECT-fee-calculation.md) |
+
+| Live Playwright HTML report (GitHub Pages) | Deterministic triage report (`artifacts/triage-report.md`) |
+|---|---|
+| [![Playwright HTML report](docs/readme/playwright-html-report.png)](https://davar96.github.io/sepaflow-playwright-ai-qa/) | ![Triage report](docs/readme/triage-report.png) |
+
+## 3-command quickstart
+
+```bash
+npm ci
+npx playwright install chromium
+npm test
+```
+
+Demo accounts (password `sepaflow`): `submitter@sepaflow.be` (submitter) and `approver@sepaflow.be` (approver). Tests auto-start the app on `http://localhost:3000`.
+
+## All commands
 
 | Purpose | Command |
 |---|---|
@@ -21,8 +58,6 @@ Tickets are the business source of truth: [`PAY-101`](tickets/PAY-101-sepa-trans
 | Integration tests | `npm run test:integration` |
 | Triage the last run's failures (reads `test-results/results.json`) | `npm run triage` |
 | Required flaky check (3/3, 0 retries) | `npx playwright test --repeat-each=3` |
-
-Demo accounts (password `sepaflow`): `submitter@sepaflow.be` (submitter) and `approver@sepaflow.be` (approver).
 
 ## Test framework
 
