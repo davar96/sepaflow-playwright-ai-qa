@@ -194,3 +194,11 @@ With no `BUG_MODE` set and the baseline locators restored, the full suite is gre
 ```bash
 npx playwright test --repeat-each=3   # 63 passed (21 tests × 3), 0 retries
 ```
+
+---
+
+## Author
+
+**David Arustamyan** — Brussels · Test Automation Engineer & QA Lead (FR/EN) · Available for B2B freelance missions
+
+[LinkedIn](https://www.linkedin.com/in/david-arustamyan) · [Portfolio](https://david-arustamyan-portfolio.netlify.app/) · [GitHub](https://github.com/davar96)

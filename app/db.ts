@@ -48,7 +48,3 @@ export function insertEvent(transferId: string, eventType: string, payload: unkn
   db.prepare('INSERT INTO queue_events (transfer_id, event_type, payload_json, created_at) VALUES (?, ?, ?, ?)')
     .run(transferId, eventType, JSON.stringify(payload), new Date().toISOString());
 }
-
-export function resetDb(): void {
-  db.exec('DELETE FROM queue_events; DELETE FROM transfers;');
-}

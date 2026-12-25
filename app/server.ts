@@ -2,8 +2,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { db, getTransfer, listEvents, listTransfers, resetDb, type QueueEventRow, type TransferRow } from './db';
-import { processApprovedTransfer, processSubmittedTransfer, recordEvent, resetQueue } from './queue';
+import { db, getTransfer, listEvents, listTransfers, type QueueEventRow, type TransferRow } from './db';
+import { processApprovedTransfer, processSubmittedTransfer, recordEvent } from './queue';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const BUG_MODE = process.env.BUG_MODE ?? '';
@@ -177,16 +177,6 @@ app.get('/api/queue/events/:transferId', (req, res) => {
   if (!requireUser(req, res)) return;
   res.json(listEvents(req.params.transferId as string).map(toEvent));
 });
-
-// --- Test helper ------------------------------------------------------------
-
-if (process.env.NODE_ENV !== 'production') {
-  app.post('/api/test/reset', (_req, res) => {
-    resetQueue();
-    resetDb();
-    res.json({ ok: true });
-  });
-}
 
 // --- UI ---------------------------------------------------------------------
 

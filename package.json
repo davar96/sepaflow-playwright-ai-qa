@@ -1,7 +1,7 @@
 {
   "name": "sepaflow-playwright-ai-qa",
   "version": "1.0.0",
-  "description": "",
+  "description": "Playwright + TypeScript QA framework (UI, API, SQLite DB & async queue) with AI-assisted OpenCode workflows, deterministic CI triage, and human-owned assertion guardrails.",
   "main": "index.js",
   "scripts": {
     "app": "tsx app/server.ts",
@@ -14,7 +14,7 @@
     "triage": "node scripts/triage.mjs"
   },
   "keywords": [],
-  "author": "",
+  "author": "David Arustamyan",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {

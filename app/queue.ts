@@ -5,25 +5,8 @@ const INITIAL_DELAY_MS = 150;
 const SETTLE_DELAY_MS = 100;
 const APPROVAL_PROCESS_DELAY_MS = 120;
 
-interface PendingTimer { timer: NodeJS.Timeout; resolve: (ok: boolean) => void }
-const pending = new Set<PendingTimer>();
-let epoch = 0;
-
-function wait(ms: number): Promise<boolean> {
-  const myEpoch = epoch;
-  return new Promise((resolve) => {
-    const entry: PendingTimer = {
-      timer: setTimeout(() => { pending.delete(entry); resolve(myEpoch === epoch); }, ms),
-      resolve,
-    };
-    pending.add(entry);
-  });
-}
-
-export function resetQueue(): void {
-  epoch += 1;
-  for (const entry of pending) { clearTimeout(entry.timer); entry.resolve(false); }
-  pending.clear();
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export function recordEvent(transferId: string, eventType: string, payload: Record<string, unknown>): void {
@@ -43,7 +26,7 @@ async function settleIfProcessing(transferId: string): Promise<void> {
 
 /** Worker flow for a new transfer (PENDING): auto-settle <= EUR 5,000, otherwise await approval. */
 export async function processSubmittedTransfer(transferId: string): Promise<void> {
-  if (!(await wait(INITIAL_DELAY_MS))) return;
+  await wait(INITIAL_DELAY_MS);
   const transfer = getTransfer(transferId);
   if (!transfer || transfer.status !== 'PENDING') return;
 
@@ -58,18 +41,18 @@ export async function processSubmittedTransfer(transferId: string): Promise<void
 
   setStatus(transferId, 'PROCESSING');
   recordEvent(transferId, 'transfer.processing', { from: 'PENDING', to: 'PROCESSING', status: 'PROCESSING', actor: 'worker' });
-  if (!(await wait(SETTLE_DELAY_MS))) return;
+  await wait(SETTLE_DELAY_MS);
   await settleIfProcessing(transferId);
 }
 
 /** Worker flow after an approver approved a transfer (already PROCESSING). */
 export async function processApprovedTransfer(transferId: string): Promise<void> {
-  if (!(await wait(APPROVAL_PROCESS_DELAY_MS))) return;
+  await wait(APPROVAL_PROCESS_DELAY_MS);
   const transfer = getTransfer(transferId);
   if (!transfer || transfer.status !== 'PROCESSING') return;
   recordEvent(transferId, 'transfer.processing', {
     to: 'PROCESSING', status: 'PROCESSING', actor: 'worker', approvedBy: transfer.approved_by,
   });
-  if (!(await wait(SETTLE_DELAY_MS))) return;
+  await wait(SETTLE_DELAY_MS);
   await settleIfProcessing(transferId);
 }
