@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SEPAFlow — SEPA Transfers</title>
+  <style>
+    :root {
+      --bg: #f3f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #1d4ed8;
+      --primary-dark: #1e40af;
+      --danger: #b91c1c;
+      --radius: 12px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(180deg, #eef2ff 0%, var(--bg) 240px);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    h1, h2, h3 { margin: 0 0 8px; line-height: 1.25; }
+    .muted { color: var(--muted); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
+    .small-text { font-size: 12px; }
+
+    .login-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+    .login-card { width: min(420px, 100%); }
+    .login-card h1 { font-size: 24px; letter-spacing: -0.02em; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      padding: 22px;
+    }
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+      padding: 16px 28px; background: #fff; border-bottom: 1px solid var(--border);
+    }
+    .brand { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand span { font-weight: 400; font-size: 13px; margin-left: 8px; }
+    .user { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .pill {
+      background: #e0e7ff; color: #3730a3; border-radius: 999px;
+      font-size: 11px; font-weight: 600; padding: 3px 9px; text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    main { max-width: 1180px; margin: 0 auto; padding: 24px 20px 48px; display: grid; gap: 20px; }
+
+    label { display: block; font-weight: 600; font-size: 12.5px; margin: 0 0 5px; }
+    input, textarea {
+      width: 100%; font: inherit; color: inherit; background: #fff;
+      border: 1px solid #cbd5e1; border-radius: 8px; padding: 9px 11px;
+    }
+    input:focus, textarea:focus { outline: 2px solid #93c5fd; border-color: var(--primary); }
+    button {
+      font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 8px;
+      padding: 10px 16px; color: #fff; background: var(--primary);
+    }
+    button:hover { background: var(--primary-dark); }
+    button.secondary { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    button.secondary:hover { background: #f8fafc; }
+    button.danger { background: var(--danger); }
+    button.danger:hover { background: #991b1b; }
+    button.small { padding: 6px 10px; font-size: 12px; }
+
+    .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .field { min-width: 0; }
+    .fee-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px;
+      padding: 10px 12px; margin-bottom: 14px;
+    }
+    .error { color: var(--danger); font-size: 13px; margin: 8px 0; }
+    .success { color: #15803d; font-size: 13px; margin: 8px 0; }
+    .hint { margin: 14px 0 0; font-size: 12px; color: var(--muted); background: #f8fafc; border-radius: 8px; padding: 10px; }
+    .hint code { background: #e2e8f0; padding: 1px 5px; border-radius: 4px; }
+
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 10px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+    th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); white-space: nowrap; }
+    td.num, th.num { text-align: right; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: 0; }
+    .actions-cell { white-space: nowrap; }
+    .actions-cell button + button { margin-left: 6px; }
+
+    .badge {
+      display: inline-block; border-radius: 999px; padding: 3px 9px;
+      font-size: 11px; font-weight: 700; letter-spacing: 0.03em; white-space: nowrap;
+    }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-processing { background: #dbeafe; color: #1e40af; }
+    .badge-settled { background: #dcfce7; color: #166534; }
+    .badge-awaiting_approval { background: #ede9fe; color: #5b21b6; }
+    .badge-rejected { background: #fee2e2; color: #991b1b; }
+
+    dialog {
+      border: 1px solid var(--border); border-radius: var(--radius); padding: 22px;
+      width: min(440px, calc(100vw - 32px)); box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+    }
+    dialog::backdrop { background: rgba(15, 23, 42, 0.45); }
+    dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <section id="login-view" data-testid="login-view" class="login-wrap">
+    <form id="login-form" data-testid="login-form" class="card login-card">
+      <h1>SEPAFlow</h1>
+      <p class="muted">Sign in to create and approve SEPA transfers.</p>
+      <div class="field" style="margin-bottom: 12px">
+        <label for="login-email">Email</label>
+        <input id="login-email" data-testid="login-email" name="email" type="email" autocomplete="username" required />
+      </div>
+      <div class="field" style="margin-bottom: 14px">
+        <label for="login-password">Password</label>
+        <input id="login-password" data-testid="login-password" name="password" type="password" autocomplete="current-password" required />
+      </div>
+      <p id="login-error" data-testid="login-error" class="error" role="alert" hidden></p>
+      <button type="submit" data-testid="login-submit" style="width: 100%">Sign in</button>
+      <p class="hint">
+        Demo accounts: <strong>submitter@sepaflow.be</strong> / <strong>approver@sepaflow.be</strong>
+        — password <code>sepaflow</code>
+      </p>
+    </form>
+  </section>
+
+  <div id="app-view" data-testid="app-view" hidden>
+    <header class="topbar">
+      <div class="brand">SEPAFlow <span class="muted">SEPA transfers</span></div>
+      <div class="user">
+        <span id="current-user" data-testid="current-user" class="muted"></span>
+        <span id="current-role" data-testid="current-role" class="pill"></span>
+        <button id="logout-button" data-testid="logout-button" type="button" class="secondary small">Log out</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="create-section" class="card" aria-labelledby="create-heading" hidden>
+        <h2 id="create-heading">Create SEPA Transfer</h2>
+        <form id="transfer-form" data-testid="transfer-form" novalidate>
+          <div class="grid">
+            <div class="field">
+              <label for="transfer-beneficiary">Beneficiary</label>
+              <input id="transfer-beneficiary" data-testid="transfer-beneficiary" name="beneficiary" type="text" placeholder="Acme Logistics BV" />
+            </div>
+            <div class="field">
+              <label for="transfer-iban">IBAN</label>
+              <input id="transfer-iban" data-testid="transfer-iban" name="iban" type="text" placeholder="BE68539007547034" required />
+            </div>
+            <div class="field">
+              <label for="transfer-amount">Amount (EUR)</label>
+              <input id="transfer-amount" data-testid="transfer-amount" name="amount" type="number" min="0.01" max="50000" step="0.01" placeholder="250.00" required />
+            </div>
+            <div class="field">
+              <label for="transfer-reference">Reference</label>
+              <input id="transfer-reference" data-testid="transfer-reference" name="reference" type="text" placeholder="INV-2026-001" />
+            </div>
+          </div>
+          <div class="fee-row">
+            <span class="muted">Fee preview <span class="small-text">(0.25%, min €1.00)</span></span>
+            <strong id="fee-preview" data-testid="fee-preview" aria-live="polite">Fee €0.00 · Total €0.00</strong>
+          </div>
+          <p id="transfer-error" data-testid="transfer-error" class="error" role="alert" hidden></p>
+          <p id="transfer-success" data-testid="transfer-success" class="success" role="status" hidden></p>
+          <button type="submit" data-testid="{{SUBMIT_TESTID}}">{{SUBMIT_LABEL}}</button>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="transfers-heading">
+        <div class="card-head">
+          <h2 id="transfers-heading">Transfers</h2>
+          <button id="refresh-button" data-testid="refresh-transfers" type="button" class="secondary small">Refresh</button>
+        </div>
+        <p id="transfers-error" data-testid="transfers-error" class="error" role="alert" hidden></p>
+        <div class="table-wrap">
+          <table data-testid="transfers-table" aria-label="Transfers">
+            <thead>
+              <tr>
+                <th scope="col">Reference</th>
+                <th scope="col">Beneficiary</th>
+                <th scope="col">IBAN</th>
+                <th scope="col" class="num">Amount</th>
+                <th scope="col" class="num">Fee</th>
+                <th scope="col" class="num">Total</th>
+                <th scope="col">Status</th>
+                <th scope="col">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="transfers-body" data-testid="transfers-body"></tbody>
+          </table>
+        </div>
+        <p id="empty-state" data-testid="empty-state" class="muted" hidden>No transfers yet.</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="reject-dialog" data-testid="reject-dialog" aria-labelledby="reject-heading">
+    <form id="reject-form" data-testid="reject-form">
+      <h3 id="reject-heading">Reject transfer</h3>
+      <p id="reject-summary" class="muted"></p>
+      <label for="reject-reason">Rejection reason</label>
+      <textarea id="reject-reason" data-testid="reject-reason" name="reason" rows="3"></textarea>
+      <p id="reject-error" data-testid="reject-error" class="error" role="alert" hidden></p>
+      <div class="actions">
+        <button type="button" id="reject-cancel" data-testid="reject-cancel" class="secondary">Cancel</button>
+        <button type="submit" id="reject-confirm" data-testid="reject-confirm" class="danger">Confirm rejection</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    (() => {
+      const BUG_MODE = '{{BUG_MODE}}';
+      const $ = (id) => document.getElementById(id);
+      const state = {
+        token: sessionStorage.getItem('sepa_token') || '',
+        user: JSON.parse(sessionStorage.getItem('sepa_user') || 'null'),
+        pendingRejectId: null,
+        lastSnapshot: '',
+      };
+
+      const formatMoney = (cents) => '€' + (cents / 100).toFixed(2);
+      const feeCentsFor = (amountCents) => {
+        // BUG_MODE=fee-calculation injects a 2.5% fee defect (PAY-101 expects 0.25%).
+        const rate = BUG_MODE === 'fee-calculation' ? 250 : 25;
+        return Math.max(100, Math.floor((amountCents * rate + 5000) / 10000));
+      };
+      const showMessage = (el, text) => { el.textContent = text; el.hidden = !text; };
+
+      async function api(path, options = {}) {
+        const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+        if (state.token) headers.Authorization = 'Bearer ' + state.token;
+        const response = await fetch(path, { ...options, headers });
+        let body = null;
+        try { body = await response.json(); } catch { body = null; }
+        if (response.status === 401 && path !== '/api/auth/login') logout();
+        return { ok: response.ok, status: response.status, body };
+      }
+
+      function showView() {
+        const loggedIn = Boolean(state.token && state.user);
+        $('login-view').hidden = loggedIn;
+        $('app-view').hidden = !loggedIn;
+        if (!loggedIn) return;
+        $('current-user').textContent = state.user.email;
+        $('current-role').textContent = state.user.role;
+        $('create-section').hidden = state.user.role !== 'submitter';
+      }
+
+      function logout() {
+        state.token = '';
+        state.user = null;
+        state.lastSnapshot = '';
+        sessionStorage.removeItem('sepa_token');
+        sessionStorage.removeItem('sepa_user');
+        $('transfers-body').replaceChildren();
+        showView();
+      }
+
+      $('login-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showMessage($('login-error'), '');
+        const res = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({
+            email: $('login-email').value.trim(),
+            password: $('login-password').value,
+          }),
+        });
+        if (!res.ok) { showMessage($('login-error'), res.body?.message || 'Login failed'); return; }
+        state.token = res.body.token;
+        state.user = res.body.user;
+        sessionStorage.setItem('sepa_token', state.token);
+        sessionStorage.setItem('sepa_user', JSON.stringify(state.user));
+        $('login-form').reset();
+        showView();
+        await loadTransfers(true);
+      });
+
+      $('logout-button').addEventListener('click', logout);
+
+      function updateFeePreview() {
+        const raw = Number($('transfer-amount').value);
+        if (!Number.isFinite(raw) || raw <= 0) {
+          $('fee-preview').textContent = 'Fee €0.00 · Total €0.00';
+          return;
+        }
+        const cents = Math.round(raw * 100);
+        const fee = feeCentsFor(cents);
+        $('fee-preview').textContent = `Fee ${formatMoney(fee)} · Total ${formatMoney(cents + fee)}`;
+      }
+      $('transfer-amount').addEventListener('input', updateFeePreview);
+
+      $('transfer-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        showMessage($('transfer-error'), '');
+        showMessage($('transfer-success'), '');
+        const res = await api('/api/transfers', {
+          method: 'POST',
+          body: JSON.stringify({
+            beneficiary: $('transfer-beneficiary').value.trim(),
+            iban: $('transfer-iban').value,
+            amount: Number($('transfer-amount').value),
+            reference: $('transfer-reference').value.trim(),
+          }),
+        });
+        if (!res.ok) { showMessage($('transfer-error'), res.body?.message || 'Failed to create transfer'); return; }
+        showMessage($('transfer-success'), `Transfer ${res.body.reference} created (${res.body.status})`);
+        $('transfer-form').reset();
+        updateFeePreview();
+        await loadTransfers(true);
+      });
+
+      function cell(text, className) {
+        const td = document.createElement('td');
+        if (className) td.className = className;
+        td.textContent = text;
+        return td;
+      }
+
+      function renderTransfers(transfers) {
+        const tbody = $('transfers-body');
+        tbody.replaceChildren();
+        $('empty-state').hidden = transfers.length > 0;
+        for (const transfer of transfers) {
+          const tr = document.createElement('tr');
+          tr.dataset.testid = 'transfer-row';
+          tr.dataset.transferId = transfer.id;
+          tr.dataset.status = transfer.status;
+          tr.append(
+            cell(transfer.reference, 'mono'),
+            cell(transfer.beneficiary || '—'),
+            cell(transfer.iban, 'mono'),
+            cell(formatMoney(transfer.amountCents), 'num'),
+            cell(formatMoney(transfer.feeCents), 'num'),
+            cell(formatMoney(transfer.totalCents), 'num'),
+          );
+
+          const statusCell = document.createElement('td');
+          const badge = document.createElement('span');
+          badge.className = 'badge badge-' + transfer.status.toLowerCase();
+          badge.dataset.testid = 'status-badge';
+          badge.textContent = transfer.status;
+          statusCell.append(badge);
+          tr.append(statusCell);
+
+          const actions = document.createElement('td');
+          actions.className = 'actions-cell';
+          const canDecide = state.user?.role === 'approver'
+            && transfer.status === 'AWAITING_APPROVAL'
+            && transfer.createdBy !== state.user.email;
+          if (canDecide) {
+            const approve = document.createElement('button');
+            approve.type = 'button';
+            approve.className = 'small';
+            approve.dataset.action = 'approve';
+            approve.dataset.id = transfer.id;
+            approve.dataset.testid = 'approve-button';
+            approve.textContent = 'Approve';
+            const reject = document.createElement('button');
+            reject.type = 'button';
+            reject.className = 'small danger';
+            reject.dataset.action = 'reject';
+            reject.dataset.id = transfer.id;
+            reject.dataset.testid = 'reject-button';
+            reject.textContent = 'Reject';
+            actions.append(approve, reject);
+          } else if (transfer.status === 'REJECTED' && transfer.rejectionReason) {
+            const reason = document.createElement('span');
+            reason.className = 'muted small-text';
+            reason.dataset.testid = 'rejection-reason';
+            reason.textContent = 'Reason: ' + transfer.rejectionReason;
+            actions.append(reason);
+          } else {
+            const dash = document.createElement('span');
+            dash.className = 'muted';
+            dash.textContent = '—';
+            actions.append(dash);
+          }
+          tr.append(actions);
+          tbody.append(tr);
+        }
+      }
+
+      let loadSeq = 0;
+      async function loadTransfers(force = false) {
+        if (!state.token) return;
+        const seq = ++loadSeq;
+        const res = await api('/api/transfers');
+        if (seq !== loadSeq || !state.token) return;
+        if (!res.ok) { showMessage($('transfers-error'), res.body?.message || 'Failed to load transfers'); return; }
+        showMessage($('transfers-error'), '');
+        const snapshot = JSON.stringify(res.body);
+        if (!force && snapshot === state.lastSnapshot) return;
+        state.lastSnapshot = snapshot;
+        renderTransfers(res.body);
+      }
+
+      $('refresh-button').addEventListener('click', () => void loadTransfers(true));
+
+      async function approveTransfer(id) {
+        showMessage($('transfers-error'), '');
+        const res = await api(`/api/transfers/${encodeURIComponent(id)}/approve`, { method: 'POST' });
+        if (!res.ok) { showMessage($('transfers-error'), res.body?.message || 'Approval failed'); return; }
+        await loadTransfers(true);
+      }
+
+      const rejectDialog = $('reject-dialog');
+      function openReject(id) {
+        const row = document.querySelector(`tr[data-transfer-id="${CSS.escape(id)}"]`);
+        state.pendingRejectId = id;
+        $('reject-summary').textContent = `Transfer ${row ? row.cells[0].textContent : ''} will be marked as REJECTED.`;
+        $('reject-reason').value = '';
+        showMessage($('reject-error'), '');
+        rejectDialog.showModal();
+      }
+      $('reject-cancel').addEventListener('click', () => {
+        state.pendingRejectId = null;
+        rejectDialog.close();
+      });
+      $('reject-form').addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!state.pendingRejectId) return;
+        const reason = $('reject-reason').value.trim();
+        if (!reason) { showMessage($('reject-error'), 'A rejection reason is required'); return; }
+        const res = await api(`/api/transfers/${encodeURIComponent(state.pendingRejectId)}/reject`, {
+          method: 'POST',
+          body: JSON.stringify({ reason }),
+        });
+        if (!res.ok) { showMessage($('reject-error'), res.body?.message || 'Rejection failed'); return; }
+        state.pendingRejectId = null;
+        rejectDialog.close();
+        await loadTransfers(true);
+      });
+
+      $('transfers-body').addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-action]');
+        if (!button) return;
+        if (button.dataset.action === 'approve') void approveTransfer(button.dataset.id);
+        if (button.dataset.action === 'reject') openReject(button.dataset.id);
+      });
+
+      setInterval(() => {
+        if (state.token && !document.hidden && !rejectDialog.open) void loadTransfers();
+      }, 400);
+
+      showView();
+      updateFeePreview();
+      if (state.token && state.user) void loadTransfers(true);
+    })();
+  </script>
+</body>
+</html>
