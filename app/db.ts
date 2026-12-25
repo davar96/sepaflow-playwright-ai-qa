@@ -18,6 +18,8 @@ export interface QueueEventRow {
 const dbPath = process.env.DB_PATH ?? './data/sepaflow.db';
 if (dbPath !== ':memory:') mkdirSync(dirname(resolve(dbPath)), { recursive: true });
 export const db = new DatabaseSync(dbPath);
+db.exec('PRAGMA busy_timeout = 5000;');
+if (dbPath !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
 
 db.exec(`
   CREATE TABLE IF NOT EXISTS transfers (

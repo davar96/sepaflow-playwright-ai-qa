@@ -225,8 +225,8 @@
       const BUG_MODE = '{{BUG_MODE}}';
       const $ = (id) => document.getElementById(id);
       const state = {
-        token: sessionStorage.getItem('sepa_token') || '',
-        user: JSON.parse(sessionStorage.getItem('sepa_user') || 'null'),
+        token: localStorage.getItem('sepa_token') || '',
+        user: JSON.parse(localStorage.getItem('sepa_user') || 'null'),
         pendingRejectId: null,
         lastSnapshot: '',
       };
@@ -263,8 +263,8 @@
         state.token = '';
         state.user = null;
         state.lastSnapshot = '';
-        sessionStorage.removeItem('sepa_token');
-        sessionStorage.removeItem('sepa_user');
+        localStorage.removeItem('sepa_token');
+        localStorage.removeItem('sepa_user');
         $('transfers-body').replaceChildren();
         showView();
       }
@@ -282,8 +282,8 @@
         if (!res.ok) { showMessage($('login-error'), res.body?.message || 'Login failed'); return; }
         state.token = res.body.token;
         state.user = res.body.user;
-        sessionStorage.setItem('sepa_token', state.token);
-        sessionStorage.setItem('sepa_user', JSON.stringify(state.user));
+        localStorage.setItem('sepa_token', state.token);
+        localStorage.setItem('sepa_user', JSON.stringify(state.user));
         $('login-form').reset();
         showView();
         await loadTransfers(true);
@@ -323,9 +323,10 @@
         await loadTransfers(true);
       });
 
-      function cell(text, className) {
+      function cell(text, className, testId) {
         const td = document.createElement('td');
         if (className) td.className = className;
+        if (testId) td.dataset.testid = testId;
         td.textContent = text;
         return td;
       }
@@ -340,12 +341,12 @@
           tr.dataset.transferId = transfer.id;
           tr.dataset.status = transfer.status;
           tr.append(
-            cell(transfer.reference, 'mono'),
-            cell(transfer.beneficiary || '—'),
-            cell(transfer.iban, 'mono'),
-            cell(formatMoney(transfer.amountCents), 'num'),
-            cell(formatMoney(transfer.feeCents), 'num'),
-            cell(formatMoney(transfer.totalCents), 'num'),
+            cell(transfer.reference, 'mono', 'reference-cell'),
+            cell(transfer.beneficiary || '—', '', 'beneficiary-cell'),
+            cell(transfer.iban, 'mono', 'iban-cell'),
+            cell(formatMoney(transfer.amountCents), 'num', 'amount-cell'),
+            cell(formatMoney(transfer.feeCents), 'num', 'fee-cell'),
+            cell(formatMoney(transfer.totalCents), 'num', 'total-cell'),
           );
 
           const statusCell = document.createElement('td');
