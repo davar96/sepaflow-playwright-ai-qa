@@ -1,5 +1,9 @@
 # SEPAFlow — Playwright AI QA Demo
 
+[![QA Quality Gate](https://github.com/davar96/sepaflow-playwright-ai-qa/actions/workflows/qa-quality-gate.yml/badge.svg?branch=main)](https://github.com/davar96/sepaflow-playwright-ai-qa/actions/workflows/qa-quality-gate.yml)
+
+**Live Playwright report (GitHub Pages):** https://davar96.github.io/sepaflow-playwright-ai-qa/
+
 Self-contained SEPA transfer demo app (`app/`, Express + TypeScript + `node:sqlite`) with a modular Playwright TypeScript test framework, two chaos modes for testing AI QA agents, and strict assertion guardrails defined in [`AGENTS.md`](AGENTS.md).
 
 Tickets are the business source of truth: [`PAY-101`](tickets/PAY-101-sepa-transfer.md) (transfer creation, 0.25% fee with €1.00 minimum, async auto-settlement ≤ €5,000) and [`PAY-102`](tickets/PAY-102-approval-limits.md) (approval workflow > €5,000, RBAC, SQLite audit trail).
@@ -26,7 +30,27 @@ Demo accounts (password `sepaflow`): `submitter@sepaflow.be` (submitter) and `ap
 - `tests/fixtures/` — typed `ApiClient`, read-only `DbHelper` (`node:sqlite`), unique IBAN/reference factory, role-scoped `submitterPage` / `approverPage` fixtures via API login + storageState.
 - `tests/pages/` — `LoginPage`, `TransferPage`, `ApprovalPage` Page Objects using semantic locators only (`getByRole` → `getByLabel` → `getByTestId`).
 - `tests/api/`, `tests/integration/`, `tests/ui/` — 20 core tests + `tests/seed.spec.ts` (21 total). Parallel-safe: every test generates its own unique IBAN/reference and seeds state through API fixtures.
-- `scripts/triage.mjs` — classifies failures from the JSON reporter as `locator-drift` or `business-assertion-failure`, with AGENTS.md guidance.
+- `scripts/triage.mjs` — classifies failures from the JSON reporter as `locator-drift` or `business-assertion-failure`, with AGENTS.md guidance, and writes the deterministic `artifacts/triage-report.md`.
+
+## CI quality gate, Pages report & chaos demo
+
+Workflow: [`.github/workflows/qa-quality-gate.yml`](.github/workflows/qa-quality-gate.yml)
+
+- **Triggers:** pushes to `main`, all `pull_request`s, and manual `workflow_dispatch` with a `bug_mode` choice (`none`, `locator-drift`, `fee-calculation`) so chaos demos can run directly from GitHub Actions.
+- **Runner:** `ubuntu-latest`, Node 22, npm cache (`actions/setup-node`), and a Playwright browser cache (`actions/cache` keyed by Playwright version).
+- **Gate:** runs `npx playwright test`. On failure it runs `npm run triage`, appends the deterministic `artifacts/triage-report.md` summary to `$GITHUB_STEP_SUMMARY`, and uploads `playwright-report/`, `test-results/` (JSON results, traces, failure screenshots), and `artifacts/triage-report.md` as workflow artifacts.
+- **GitHub Pages:** successful pushes to `main` upload `playwright-report/` with `actions/upload-pages-artifact` and deploy it with `actions/deploy-pages` using `pages: write` and `id-token: write` permissions. Repository Pages source is **GitHub Actions**.
+- **Optional LLM PR triage (zero-breakage):** on `pull_request` failures, `scripts/llm-triage.mjs` runs only when repo secret `LLM_API_KEY` is configured (`if: failure() && env.LLM_API_KEY != ''`). It sends `artifacts/triage-report.md` to an OpenAI-compatible chat completions endpoint configured by repo variables `LLM_BASE_URL` and `LLM_MODEL`, then posts a structured PR comment via the GitHub API. Unset secret → step skipped cleanly; endpoint errors → deterministic fallback comment; the optional step never breaks the gate.
+
+Optional repo variables for LLM triage (Settings → Secrets and variables → Actions → Variables):
+
+| Provider | `LLM_BASE_URL` | `LLM_MODEL` example |
+|---|---|---|
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` |
+| DeepSeek | `https://api.deepseek.com/v1` | `deepseek-chat` |
+| Claude (OpenAI-compatible endpoint) | `https://api.anthropic.com/v1` | any Claude model available on your account |
+
+To demo a chaos mode from GitHub Actions: **Actions → QA Quality Gate → Run workflow**, choose a `bug_mode` (`locator-drift` fails only UI locator steps; `fee-calculation` fails API + integration + UI fee assertions), then inspect the run summary and uploaded `triage-report` artifact.
 
 ## Chaos mode verification
 

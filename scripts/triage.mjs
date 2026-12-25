@@ -1,19 +1,46 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, relative, resolve } from 'node:path';
 
-const resultsPath = resolve(process.argv[2] ?? 'test-results/results.json');
-if (!existsSync(resultsPath)) {
-  console.error(`[triage] Results file not found: ${resultsPath}. Run Playwright tests first (e.g. npm test).`);
+const resultsArg = process.argv[2] ?? 'test-results/results.json';
+const resultsPath = resolve(resultsArg);
+const reportPath = resolve(process.env.TRIAGE_REPORT_PATH ?? 'artifacts/triage-report.md');
+
+function writeMarkdown(markdown) {
+  mkdirSync(dirname(reportPath), { recursive: true });
+  writeFileSync(reportPath, `${markdown.trimEnd()}\n`, 'utf8');
+}
+
+function mdCell(value) {
+  return String(value ?? '')
+    .replace(/\u001b\[[0-9;]*m/g, '')
+    .replace(/\r?\n/g, ' ')
+    .replace(/\|/g, '\\|')
+    .replace(/`/g, "'")
+    .trim();
+}
+
+function unavailable(errorMessage) {
+  console.error(`[triage] ${errorMessage}`);
+  writeMarkdown(`# SEPAFlow Failure Triage
+
+- **Result:** triage results unavailable
+- **Details:** ${mdCell(errorMessage)}
+
+Triage could not read the Playwright JSON report. Inspect the workflow logs and uploaded test artifacts directly.
+`);
   process.exit(1);
+}
+
+if (!existsSync(resultsPath)) {
+  unavailable(`Results file not found: ${resultsArg}. Run Playwright tests first (e.g. npx playwright test).`);
 }
 
 let report;
 try {
   report = JSON.parse(readFileSync(resultsPath, 'utf8'));
 } catch (error) {
-  console.error(`[triage] Could not parse ${resultsPath}: ${error.message}`);
-  process.exit(1);
+  unavailable(`Could not parse ${resultsArg}: ${error.message}`);
 }
 
 function errorMessages(result) {
@@ -105,38 +132,83 @@ function walkSuites(suites) {
 }
 
 walkSuites(report.suites);
-
-console.log('SEPAFlow failure triage');
-console.log(`Results: ${resultsPath}`);
-console.log(`Executions: ${passed} passed, ${failed.length} failed, ${skipped} skipped`);
-
-if (failed.length === 0) {
-  console.log('\nNo failed tests recorded — nothing to triage.');
-  process.exit(0);
-}
+failed.sort(
+  (a, b) =>
+    a.project.localeCompare(b.project) ||
+    a.file.localeCompare(b.file) ||
+    a.line - b.line ||
+    a.title.localeCompare(b.title),
+);
 
 const counts = {};
 for (const f of failed) counts[f.classification] = (counts[f.classification] ?? 0) + 1;
-console.log('\nClassification summary:');
-for (const [classification, count] of Object.entries(counts)) {
-  console.log(`  ${classification}: ${count}`);
+const sortedCounts = Object.entries(counts).sort(([a], [b]) => a.localeCompare(b));
+
+const guidance = {
+  'locator-drift':
+    'Locator failure only. If business behavior matches the ticket, repair the locator only (getByRole → getByLabel → getByTestId). Never weaken assertions or add test.skip()/test.fixme().',
+  'business-assertion-failure':
+    'Business assertion mismatch. Do NOT weaken assertions or change expected financial/fee calculations to match app output. Leave the test failing and document the product defect (AGENTS.md §5).',
+  'unknown-failure': 'Unclassified failure — inspect manually before changing anything.',
+};
+
+const resultsDisplay = relative(process.cwd(), resultsPath) || resultsArg;
+const reportDisplay = relative(process.cwd(), reportPath) || reportPath;
+
+console.log('SEPAFlow failure triage');
+console.log(`Results: ${resultsDisplay}`);
+console.log(`Executions: ${passed} passed, ${failed.length} failed, ${skipped} skipped`);
+
+const md = [];
+md.push('# SEPAFlow Failure Triage', '');
+md.push(
+  `- **Executions:** ${failed.length} failed, ${passed} passed, ${skipped} skipped`,
+  `- **Classifications:** ${sortedCounts.length ? sortedCounts.map(([c, n]) => `${c}: ${n}`).join(', ') : 'none'}`,
+  `- **Source:** \`${resultsDisplay}\``,
+  '',
+);
+
+if (failed.length === 0) {
+  console.log('\nNo failed tests recorded — nothing to triage.');
+  md.push('No failed tests recorded — nothing to triage.');
+  writeMarkdown(md.join('\n'));
+  console.log(`Markdown report: ${reportDisplay}`);
+  process.exit(0);
 }
+
+console.log('\nClassification summary:');
+md.push('## Classification summary', '', '| Classification | Count |', '| --- | ---: |');
+for (const [classification, count] of sortedCounts) {
+  console.log(`  ${classification}: ${count}`);
+  md.push(`| \`${classification}\` | ${count} |`);
+}
+md.push('', '## Failing tests', '', '| Classification | Project | Test | Location | Error |', '| --- | --- | --- | --- | --- |');
 
 for (const f of failed) {
   console.log(`\n[${f.classification}] ${f.project} › ${f.file}:${f.line} › ${f.title}`);
   console.log(`  Error: ${f.error}`);
   if (f.screenshot) console.log(`  Screenshot: ${f.screenshot}`);
-  if (f.classification === 'locator-drift') {
-    console.log('  Guidance: Locator failure only. If business behavior matches the ticket, repair the locator only');
-    console.log('            (getByRole → getByLabel → getByTestId). Never weaken assertions or add test.skip()/test.fixme().');
-  } else if (f.classification === 'business-assertion-failure') {
-    console.log('  Guidance: Business assertion mismatch. Do NOT weaken assertions or change expected financial/fee');
-    console.log('            calculations to match app output. Leave the test failing and document the product defect (AGENTS.md §5).');
-  } else {
-    console.log('  Guidance: Unclassified failure — inspect manually before changing anything.');
-  }
+  console.log(`  Guidance: ${guidance[f.classification] ?? guidance['unknown-failure']}`);
+  md.push(
+    `| \`${f.classification}\` | ${mdCell(f.project)} | ${mdCell(f.title)} | \`${mdCell(f.file)}:${f.line}\` | ${mdCell(f.error)} |`,
+  );
 }
+
+md.push('', '## Guidance', '');
+for (const [classification] of sortedCounts) {
+  md.push(`- **\`${classification}\`**: ${guidance[classification] ?? guidance['unknown-failure']}`);
+}
+
+md.push(
+  '',
+  '## Guardrails (AGENTS.md §5)',
+  '',
+  'AI agents may repair broken locators or flaky waits only when business behavior matches the ticket/spec. Agents are strictly forbidden from weakening assertions, changing expected financial/fee calculations to match buggy output, or adding `test.skip()` / `test.fixme()` to hide a defect. If business logic fails, fail the test and document the defect.',
+);
+
+writeMarkdown(md.join('\n'));
 
 console.log('\nGuardrails (AGENTS.md §5): agents may repair locators/flaky waits only; never weaken assertions,');
 console.log('never change expected fee/limit calculations, and never add test.skip()/test.fixme() to hide defects.');
+console.log(`Markdown report: ${reportDisplay}`);
 process.exit(0);
