@@ -89,6 +89,12 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Generate triage report for successful run
+        if: success()
+        run: |
+          mkdir -p artifacts
+          npm run triage > artifacts/triage-console.txt 2>&1 || true
+
       - name: Optional LLM PR triage comment
         if: failure() && env.LLM_API_KEY != '' && github.event_name == 'pull_request'
         env:
